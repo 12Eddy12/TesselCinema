@@ -29,7 +29,11 @@ function toast(msg,ms=3000){
   $('#notice').textContent=msg;
   if(ms)noticeTimer=setTimeout(()=>toast('',0),ms);
 }
-function clock(){$('time').textContent=new Date().toTimeString().slice(0,5)}
+function clock(){
+  const d=new Date();
+  $('time').textContent=d.toTimeString().slice(0,5);
+  el($('time'),'small',d.toLocaleDateString('ru-RU',{weekday:'short',day:'numeric',month:'long'}));
+}
 clock();setInterval(clock,15000);
 const buttons=menus.map((title,i)=>{
   const b=el($('nav'),'button');
@@ -38,6 +42,41 @@ const buttons=menus.map((title,i)=>{
   b.onclick=()=>openPage(i);
   return b;
 });
+// Details and blurred art of the focused title, Lampa style.
+const hero=$('#hero');
+let heroShown=false,backdropTimer;
+function heroFill(h){
+  heroShown=true;
+  const [title,meta,plot]=hero.children;
+  title.textContent=h.title||'';
+  meta.textContent='';
+  if(h.rating)el(meta,'b','★ '+h.rating,'rate');
+  if(h.q)el(meta,'b',h.q);
+  for(const text of [h.year,(h.genres||[]).slice(0,3).join(', '),h.extra])if(text)el(meta,'span',text);
+  plot.textContent=h.plot||'';
+  if(h.img!==undefined)backdrop(h.img);
+}
+function backdrop(img){
+  clearTimeout(backdropTimer);
+  backdropTimer=setTimeout(()=>{
+    const layer=$('#backdrop'),old=layer.querySelector('canvas.on');
+    if(img&&img.isConnected&&!img.naturalWidth&&img.getAttribute('src'))return img.addEventListener('load',()=>{if(img.closest('.focus'))backdrop(img)},{once:true});
+    if(old&&img&&old.source===img.src)return;
+    if(old){old.classList.remove('on');setTimeout(()=>old.remove(),700)}
+    if(!img||!img.naturalWidth)return;
+    // A tiny canvas scaled to the full screen is a cheap blur on the TV.
+    const c=el(layer,'canvas'),w=img.naturalWidth,h=Math.min(img.naturalHeight,w*.8);
+    c.width=40;c.height=32;c.source=img.src;
+    try{c.getContext('2d').drawImage(img,0,(img.naturalHeight-h)*.3,w,h,0,0,40,32)}catch(e){return c.remove()}
+    void c.offsetWidth;
+    c.classList.add('on');
+  },160);
+}
+function railScroll(row,n){
+  const start=n.offsetLeft-row.firstChild.offsetLeft,size=n.offsetWidth+24;
+  if(start<row.scrollLeft)row.scrollLeft=start;
+  else if(start+size>row.scrollLeft+row.clientWidth)row.scrollLeft=start+size-row.clientWidth;
+}
 function focus(){
   document.querySelectorAll('.focus').forEach(n=>n.classList.remove('focus'));
   if(!rows.length)side=true;
@@ -46,8 +85,14 @@ function focus(){
   if(grid)grid();
   const n=side?buttons[nav]:rows[y][x];
   n.classList.add('focus');
+  shell.classList.toggle('side',side);
+  if(shell.classList.contains('hero')){
+    const card=!side&&n.hero?n:!heroShown&&panel.querySelector('.card');
+    if(card&&card.hero)heroFill(card.hero());
+  }
   if(!side){
     const box=n.closest('section');
+    if(n.parentNode.classList.contains('rail'))railScroll(n.parentNode,n);
     if(grid)return;
     if(box.offsetTop-panel.scrollTop<panel.offsetTop+12 || box.offsetTop+box.offsetHeight-panel.scrollTop>panel.offsetTop+panel.clientHeight)
       panel.scrollTop=box.offsetTop-panel.offsetTop-12;
@@ -55,7 +100,8 @@ function focus(){
 }
 let current;
 function reset(title){
-  shell.classList.remove('gallery');
+  shell.classList.remove('gallery','hero');
+  heroShown=false;
   grid=null;
   scanning=false;
   version++;
@@ -241,10 +287,13 @@ const lazy=new IntersectionObserver(entries=>{
   }
 },{root:panel,rootMargin:'130px'});
 
-function cards(title,items,click,photo=false){
-  for(let i=0;i<items.length;i+=5){
+function cards(title,items,click,photo=false,rail=false){
+  const per=rail?items.length:photo?5:7;
+  if(!photo&&items.length)shell.classList.add('hero');
+  for(let i=0;i<items.length;i+=per){
     const row=section(i?'':title);
-    items.slice(i,i+5).forEach((f,j)=>{
+    if(rail)row.classList.add('rail');
+    items.slice(i,i+per).forEach((f,j)=>{
       const b=wire(el(row,'button',null,photo?'card photo':'card'),()=>click(f,i+j));
       const art=el(b,'div',null,'art');
       const label=el(b,'label',f.episodes?episodeInfo(f).title:f.title||f.name),sub=el(b,'small','');
@@ -259,13 +308,19 @@ function cards(title,items,click,photo=false){
       const h=historyMap[f.path];
       const pct=f.pct||(h&&h.pos/h.total);
       if((!f.episodes||f.resume)&&pct&&pct<.96)el(art,'progress').value=pct;
+      let info={};
+      b.hero=()=>({title:label.textContent,rating:info.rating,q,year:info.year||f.year||(f.g&&f.g.year),genres:info.genres||f.genres,plot:info.plot||f.plot,
+        extra:f.episodes&&!f.resume?seriesCaption(f):f.left||(f.g&&f.g.episode?'Сезон '+f.g.season+' · Серия '+f.g.episode:''),img});
       function paint(m){
+        info=m;
         label.textContent=m.show||(f.episodes?episodeInfo(f).title:m.title||f.title||f.name);
         sub.textContent=f.episodes&&!f.resume?seriesCaption(f):[m.year,f.g&&f.g.episode?'Сезон '+f.g.season+' · Серия '+f.g.episode:'',f.left].filter(Boolean).join('   ·   ');
         badge.hidden=!m.rating;
         if(m.rating)badge.textContent='★ '+m.rating;
         if(m.art)poster(img,m.art);
+        if(b.classList.contains('focus'))heroFill(b.hero());
       }
+      img.addEventListener('load',()=>{if(b.classList.contains('focus'))backdrop(img)});
       paint({year:f.year||(f.g&&f.g.year),rating:f.rating});
       art.loadArt=()=>{
         if(demo)return paint(f);
@@ -337,8 +392,8 @@ async function videos(){
     const recent=library.filter(f=>{
       const h=historyMap[f.path];return f.pct||(h&&h.pos>0&&h.pos<h.total*.96);
     }).sort((a,b)=>demo?0:historyMap[b.path].time-historyMap[a.path].time);
-    if(recent.length)cards('Продолжить просмотр',groupedTitles(recent,true).slice(0,5),openTitle);
-    cards('Недавно добавленные',groupedTitles(library).slice(0,10),openTitle);
+    if(recent.length)cards('Продолжить просмотр',groupedTitles(recent,true).slice(0,20),openTitle,false,true);
+    cards('Недавно добавленные',groupedTitles(library).slice(0,20),openTitle,false,true);
   }else{
     const items=library.filter(f=>!!f.tv===(page===2));
     const visible=groupedTitles(filtered(items,filters[page]));
@@ -393,6 +448,9 @@ function stationList(items){
   }]]);
     const button=rows[i][0];
     button.classList.add('station');
+    const logo=el(button,'i',c.name.replace(/[^\p{L}\p{N} ]/gu,'').split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'TV');
+    logo.style.background='hsl('+(Array.from(c.name).reduce((h,ch)=>h*31+ch.charCodeAt(0)>>>0,7)%360)+',45%,38%)';
+    button.insertBefore(logo,button.firstChild);
     el(button,'small',programmes(c),'epg').channel=c;
   });
 }
