@@ -77,8 +77,9 @@ function openTitle(f){
   const seasons=Array.from(new Set(episodes.map(e=>episodeInfo(e).season)));
   let season=episodeInfo(target).season;
   function seasonPage(){
-    const sample=f.representative;
-    $('h1').textContent=(sample.meta&&sample.meta.show)||episodeInfo(sample).title;
+    const sample=f.representative,m=sample.meta||sample;
+    shell.classList.add('hero');
+    heroFill({title:m.show||episodeInfo(sample).title,rating:m.rating,year:m.year||(sample.g&&sample.g.year),genres:m.genres,plot:m.plot,extra:seriesCaption(f)});
     const items=episodes.filter(e=>episodeInfo(e).season===season);
     $('#status').textContent='Серий: '+items.length;
     for(let i=0;i<seasons.length;i+=5){
@@ -104,6 +105,10 @@ function openTitle(f){
         lazy.observe(b);
       }
       el(b,'small',[quality(item),status].filter(Boolean).join('   ·   '));
+      if(h&&h.total){
+        if(h.pos>=h.total*.96)b.classList.add('seen');
+        else el(b,'i').style.width=Math.max(1,Math.floor(h.pos/h.total*100))+'%';
+      }
     }
   }
   const index=episodes.filter(e=>episodeInfo(e).season===season).indexOf(target);
@@ -240,11 +245,11 @@ function poster(img,url){
 let metaSave;
 function metaFor(f){
   return new Promise(ok=>{
-    if(f.meta||demo||!Tmdb.enabled()||!f.g)return ok(f.meta);
+    if(demo||!Tmdb.enabled()||!f.g||(f.meta&&f.meta.plot!=null))return ok(f.meta);
     const ref=library;
     Tmdb.details(f.g,m=>{
-      if(!m||library!==ref)return ok(null);
-      f.meta={title:m.title,show:m.show,year:m.year,genres:m.genres,rating:m.rating,art:m.art};
+      if(!m||library!==ref)return ok(library===ref?f.meta:null);
+      f.meta={title:m.title,show:m.show,year:m.year,genres:m.genres,rating:m.rating,art:m.art,plot:String(m.plot||'').slice(0,320)};
       clearTimeout(metaSave);
       metaSave=setTimeout(()=>{
         const data=snapshots.get('videos');

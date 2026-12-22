@@ -5,9 +5,10 @@
 <body>
 <object id="player-object" type="application/avplayer"></object>
 <div id="shell">
-<aside><div class="brand"><i>▶</i>Tessel<span>CINEMA</span></div><nav></nav></aside>
-<main><header><h1></h1><div id="status"></div><time></time></header><article></article></main>
-<footer>◀ ▲ ▼ ▶　Навигация　　　 OK　Выбрать　　　 ⏯　Воспроизведение　　　 ↩　Назад</footer>
+<div id="backdrop"></div>
+<aside><div class="brand"><i>▶</i><b>Tessel<span>CINEMA</span></b></div><nav></nav></aside>
+<main><header><h1></h1><div id="status"></div><time></time></header><div id="hero"><h3></h3><p></p><p></p></div><article></article></main>
+<footer><span><kbd>◀ ▲ ▼ ▶</kbd>Навигация</span><span><kbd>OK</kbd>Выбрать</span><span><kbd>⏯</kbd>Воспроизведение</span><span><kbd>↩</kbd>Назад</span></footer>
 </div>
 <div id="screen" hidden></div><div id="notice" hidden></div>
 <script src="smb.js"></script><script src="tmdb.js"></script><script src="core.js"></script>
