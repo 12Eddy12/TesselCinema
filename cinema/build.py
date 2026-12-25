@@ -23,7 +23,7 @@ def adapt(source, target, changes):
 common = [('madebypatk','TslCinema1'), ('8127','8137')]
 adapt(base/'config.xml', out/'config.xml', common + [
     ('http://madebypatrick.com/vlctv','https://example.org/tessel-cinema'),
-    ('version="1.57.0"','version="1.58.7"'),
+    ('version="1.57.0"','version="1.59.1"'),
     ('<icon src="icon.png"/>','<icon src="cinema-hd.png"/>'),
     ('<name>Tessel</name>','<name>Tessel Cinema</name>'),
     ('<description>Media player for Samsung Tizen TV — plays network streams, USB files, SMB shares, HLS, DASH and more via AVPlay.</description>', '<description>Tessel Cinema — SMB, IPTV и фото</description>'),

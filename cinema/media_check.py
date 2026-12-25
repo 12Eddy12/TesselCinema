@@ -86,7 +86,12 @@ with TemporaryDirectory() as d,sync_playwright() as pw:
     p.wait_for_selector('.tiles canvas')
     assert requests.count('64')==1
     assert p.evaluate("async url=>await movieInfo({url},new AbortController().signal)",origin+'3.mp4')==dict(width=1920,height=1080,rotation=90)
-    p.get_by_text('Вся библиотека').click()
+    # Launch the focused slideshow immediately after entering Photos.
+    assert 'Вся библиотека' in p.locator('#shell .focus').inner_text()
+    p.keyboard.press('Enter')
+    p.wait_for_selector('#screen')
+    for selector in ('aside','header','footer','.tiles .card','#notice'):
+        assert not p.locator(selector).first.is_visible(),selector
     for i in [1,2]:
         p.wait_for_function("i=>show&&show.ready&&show.i===i",arg=i-1)
         frame=p.locator('#screen video').bounding_box()
@@ -95,9 +100,18 @@ with TemporaryDirectory() as d,sync_playwright() as pw:
     p.wait_for_selector('#screen canvas')
     assert p.evaluate("document.querySelector('#screen canvas').height===1080 && document.querySelector('#screen canvas').width===810")
     assert not p.locator('#transport').count()
+    assert not p.locator('#shell').is_visible()
+    p.keyboard.press('Enter')
+    assert p.locator('#transport').is_visible()
     p.keyboard.press('Escape')
+    assert p.locator('#screen').is_visible() and not p.locator('#transport').count()
+    p.keyboard.press('Escape')
+    assert not p.locator('#screen').is_visible()
+    assert p.locator('aside').is_visible() and p.locator('.tiles .card').first.is_visible()
+    assert 'Вся библиотека' in p.locator('#shell .focus').inner_text()
+    before_resize=len(requests)
     dims=p.evaluate("""async()=>{cfg.hd=true;const c=await picture(flatten([snapshots.get('test')])[2]);return [c.width,c.height]}""")
-    assert dims==[756,1008] and requests[-2:]==[1080,1008],(dims,requests)
+    assert dims==[756,1008] and [size for size in requests[before_resize:] if size!=240]==[1080,1008],(dims,requests)
     before=len(ranges)
     p.get_by_text('Мое видео · 2').first.click()
     p.wait_for_selector('.tiles .card')

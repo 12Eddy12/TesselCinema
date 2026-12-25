@@ -2,7 +2,7 @@
 function slides(files,start,auto,frame=false){
   if(!files.length)return;
   show={files,auto,frame,order:sequence(files.length,start,cfg.mix),i:cfg.mix?0:start||0,bad:0,panel:false,button:1};
-  toast('');overlay.hidden=false;
+  toast('');shell.hidden=true;overlay.hidden=false;
   step(0);
 }
 function releaseSlide(s){
